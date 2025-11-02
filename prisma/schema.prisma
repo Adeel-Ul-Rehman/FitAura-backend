@@ -1,0 +1,289 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String    @id @default(uuid())
+  name               String    @db.VarChar(20)
+  lastName           String?   @db.VarChar(20)
+  email              String    @unique
+  password           String?
+  address            String?
+  postCode           String?
+  city               String?
+  country            String?   @default("Pakistan")
+  shippingAddress    String?
+  mobileNumber       String?
+  verifyOtp          String    @default("")
+  verifyOtpExpireAt  Int       @default(0)
+  isAccountVerified  Boolean   @default(false)
+  resetOtp           String    @default("")
+  resetOtpExpireAt   Int       @default(0)
+  account_created_at DateTime  @default(now())
+  profilePicture     String?
+  authProvider       String?   @default("email")
+  emailVerified      Boolean   @default(false)
+  googleId           String?   @unique
+  cart               Cart?
+  orders             Order[]
+  reviews            Review[]
+  wishlist           Wishlist?
+
+  @@index([email])
+  @@index([googleId])
+  @@map("users")
+}
+
+model Admin {
+  id               Int     @id @default(autoincrement())
+  name             String  @db.VarChar(20)
+  email            String  @unique
+  password         String
+  profilePicture   String?
+  sharedEmail      String?
+  resetOtp         String  @default("")
+  resetOtpExpireAt Int     @default(0)
+
+  @@index([email])
+  @@map("admins")
+}
+
+model Product {
+  id              String           @id @default(uuid())
+  name            String           @db.VarChar(255)
+  slug            String           @unique
+  description     String
+  price           Float
+  originalPrice   Float?
+  images          String[]
+  category        String           @db.VarChar(100)
+  brand           String           @db.VarChar(100)
+  sizes           String[]         @default([])
+  colors          String[]         @default([])
+  material        String?          @db.VarChar(100)
+  gender          String?          @db.VarChar(50)
+  model           String?          @db.VarChar(100)
+  features        String[]         @default([])
+  availability    Boolean          @default(true)
+  bestseller      Boolean          @default(false)
+  isNew           Boolean          @default(false) @map("is_new")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  subCategories   String[]         @default([]) @map("sub_categories")
+  cartItems       CartItem[]
+  guestOrderItems GuestOrderItem[]
+  orderItems      OrderItem[]
+  reviews         Review[]
+  wishlistItems   WishlistItem[]
+
+  @@index([name])
+  @@index([category])
+  @@index([subCategories])
+  @@index([brand])
+  @@map("products")
+}
+
+model Cart {
+  id        Int        @id @default(autoincrement())
+  userId    String     @unique @map("user_id")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  items     CartItem[]
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("carts")
+}
+
+model CartItem {
+  id            Int      @id @default(autoincrement())
+  cartId        Int      @map("cart_id")
+  productId     String   @map("product_id")
+  quantity      Int      @default(1)
+  selectedSize  String?  @map("selected_size") @db.VarChar(20)
+  selectedColor String?  @map("selected_color") @db.VarChar(50)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  cart          Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product       Product  @relation(fields: [productId], references: [id])
+
+  @@unique([cartId, productId, selectedSize, selectedColor])
+  @@index([cartId, productId])
+  @@map("cart_items")
+}
+
+model Wishlist {
+  id        Int            @id @default(autoincrement())
+  userId    String         @unique @map("user_id")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  itemLimit Int            @default(10)
+  items     WishlistItem[]
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("wishlists")
+}
+
+model WishlistItem {
+  id         Int      @id @default(autoincrement())
+  wishlistId Int      @map("wishlist_id")
+  productId  String   @map("product_id")
+  createdAt  DateTime @default(now())
+  product    Product  @relation(fields: [productId], references: [id])
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+
+  @@unique([wishlistId, productId])
+  @@index([wishlistId, productId])
+  @@map("wishlist_items")
+}
+
+model Order {
+  id                String      @id @default(uuid())
+  userId            String      @map("user_id")
+  totalPrice        Float
+  status            String      @default("pending")
+  paymentStatus     String      @default("not_paid")
+  shippingAddress   String?
+  paymentMethod     String?
+  shippingMethod    String?
+  trackingId        String?
+  estimatedDelivery DateTime?
+  taxes             Float       @default(0)
+  shippingFee       Float       @default(0)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  city              String?
+  country           String?     @default("Pakistan")
+  postCode          String?
+  items             OrderItem[]
+  user              User        @relation(fields: [userId], references: [id])
+  payment           Payment?
+
+  @@index([userId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id            Int      @id @default(autoincrement())
+  orderId       String   @map("order_id")
+  productId     String   @map("product_id")
+  quantity      Int      @default(1)
+  price         Float
+  selectedSize  String?  @map("selected_size") @db.VarChar(20)
+  selectedColor String?  @map("selected_color") @db.VarChar(50)
+  createdAt     DateTime @default(now())
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product       Product  @relation(fields: [productId], references: [id])
+
+  @@index([orderId, productId])
+  @@map("order_items")
+}
+
+model Payment {
+  id            String   @id @default(uuid())
+  orderId       String   @unique @map("order_id")
+  paymentMethod String
+  transactionId String?
+  status        String   @default("pending")
+  amount        Float
+  bankAccount   String?
+  bankName      String?
+  paymentProof  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  productId String   @map("product_id")
+  userId    String   @map("user_id")
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([productId, userId])
+  @@map("reviews")
+}
+
+model HeroImage {
+  id       Int     @id @default(autoincrement())
+  imageUrl String  @unique @map("image_url") @db.VarChar(500)
+  altText  String? @map("alt_text") @db.VarChar(200)
+  isActive Boolean @default(true) @map("is_active")
+
+  @@map("hero_images")
+}
+
+model GuestOrder {
+  id                  String           @id @default(uuid())
+  guestEmail          String
+  guestName           String
+  guestPhone          String?
+  shippingAddress     String
+  city                String
+  postCode            String?
+  country             String           @default("Pakistan")
+  totalPrice          Float
+  createdAt           DateTime         @default(now()) @map("created_at")
+  estimatedDelivery   DateTime?        @map("estimated_delivery")
+  onlinePaymentOption String?          @map("online_payment_option")
+  orderStatus         String           @default("pending") @map("order_status")
+  paymentMethod       String?          @map("payment_method")
+  paymentStatus       String           @default("not_paid") @map("payment_status")
+  shippingFee         Float            @default(0) @map("shipping_fee")
+  shippingMethod      String?          @map("shipping_method")
+  trackingId          String?          @map("tracking_id")
+  updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at")
+  items               GuestOrderItem[]
+  payment             GuestPayment?
+
+  @@index([guestEmail])
+  @@map("guest_orders")
+}
+
+model GuestOrderItem {
+  id            Int        @id @default(autoincrement())
+  orderId       String     @map("order_id")
+  productId     String     @map("product_id")
+  quantity      Int        @default(1)
+  price         Float
+  selectedSize  String?    @map("selected_size") @db.VarChar(20)
+  selectedColor String?    @map("selected_color") @db.VarChar(50)
+  createdAt     DateTime   @default(now())
+  order         GuestOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product       Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, productId])
+  @@map("guest_order_items")
+}
+
+model GuestPayment {
+  id            String     @id @default(uuid())
+  orderId       String     @unique @map("order_id")
+  paymentMethod String
+  transactionId String?
+  status        String     @default("pending")
+  amount        Float
+  bankAccount   String?
+  bankName      String?
+  paymentProof  String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  order         GuestOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("guest_payments")
+}
